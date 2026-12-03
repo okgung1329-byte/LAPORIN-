@@ -34,12 +34,10 @@ async def global_exception_handler(request: Request, exc: Exception):
         headers={"Access-Control-Allow-Origin": "*"}
     )
 
-# --- AUTO MIGRATE UNTUK RAILWAY POSTGRESQL ---
 @app.on_event("startup")
 def auto_migrate_db():
     try:
         with engine.connect() as conn:
-            # Menambahkan kolom yang kurang di Railway
             conn.execute(text("ALTER TABLE reports ADD COLUMN IF NOT EXISTS ticket_number VARCHAR;"))
             conn.execute(text("ALTER TABLE reports ADD COLUMN IF NOT EXISTS is_public BOOLEAN DEFAULT FALSE;"))
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_reports_ticket_number ON reports (ticket_number);"))
@@ -47,7 +45,6 @@ def auto_migrate_db():
             print("Migrasi Database Railway: BERHASIL / SUDAH ADA.")
     except Exception as e:
         print(f"Info migrasi (abaikan jika SQLite): {e}")
-# ---------------------------------------------
 
 os.makedirs("uploads", exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
@@ -55,6 +52,17 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 @app.get("/")
 def read_root():
     return {"message": "LAPORIN API 2.0 Aktif"}
+
+# --- TAUTAN RAHASIA SEMENTARA UNTUK JADIKAN ADMIN ---
+@app.get("/jadikan-admin")
+def jadikan_admin(db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.email == "ok.gung1329@gmail.com").first()
+    if user:
+        user.is_admin = True
+        db.commit()
+        return {"message": "SUKSES! Akun ok.gung1329@gmail.com sekarang sudah menjadi Admin."}
+    return {"message": "GAGAL: Email tidak ditemukan."}
+# ----------------------------------------------------
 
 @app.post("/register", response_model=schemas.UserResponse)
 def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
@@ -152,4 +160,4 @@ def update_report_status(
     db.add(history)
     db.add(notif)
     db.commit()
-    return {"message": "Status berhasil diperbarui"} 
+    return {"message": "Status berhasil diperbarui"}
